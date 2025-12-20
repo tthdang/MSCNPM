@@ -1,0 +1,9 @@
+//Xoá toàn bộ dữ liệu docker:
+docker-compose down -v --remove-orphans --rmi all
+//Xoá file target.jar rồi sinh lại
+./mvnw clean package -DskipTests
+
+//Chạy docker:
+docker-compose up --build -d
+//Kiểm tra các contain trong docker
+docker ps

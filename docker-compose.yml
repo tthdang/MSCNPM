@@ -1,0 +1,85 @@
+version: '3.9'
+
+services:
+  mysql:
+    container_name: mysql-shopglass
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: shopglass_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  product-service:
+    build: ./product-service
+    container_name: shopglass-product
+    restart: always
+    ports:
+      - "8082:8082"                 # Đổi thành 8082
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/shopglass_db?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: 123456
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+  order-service:
+    build: ./order-service
+    container_name: shopglass-order
+    restart: always
+    ports:
+      - "8081:8081"
+    depends_on:
+      - mysql
+      - product-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/shopglass_db?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: 123456
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      PRODUCT_SERVICE_URL: http://product-service:8082   # để gọi từ order → product
+
+  auth-service:
+    build: ./auth-service
+    image: shopglass-auth:latest
+    container_name: shopglass-auth
+    restart: always
+    ports:
+      - "8084:8084"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/shopglass_db?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: 123456
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+  customer-service:
+    build: ./customer-service
+    container_name: shopglass-customer
+    restart: always
+    ports:
+      - "8085:8085"  # Port mới, tránh trùng
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/shopglass_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: 123456
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+volumes:
+  mysql-data:
